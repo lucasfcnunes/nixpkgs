@@ -40,9 +40,9 @@ in
 
     environment.systemPackages = [ config.boot.kernelPackages.hyperv-daemons.bin ];
 
-    # enable hotadding cpu/memory
-    services.udev.packages = lib.singleton (
-      pkgs.writeTextFile {
+    services.udev.packages = [
+      # enable hotadding cpu/memory
+      (pkgs.writeTextFile {
         name = "hyperv-cpu-and-memory-hotadd-udev-rules";
         destination = "/etc/udev/rules.d/99-hyperv-cpu-and-memory-hotadd.rules";
         text = ''
@@ -52,8 +52,17 @@ in
           # CPU hotadd
           SUBSYSTEM=="cpu", ACTION=="add", DEVPATH=="/devices/system/cpu/cpu[0-9]*", TEST=="online", ATTR{online}=="0", ATTR{online}="1"
         '';
-      }
-    );
+      })
+
+      # disable IO scheduler for virtual disks
+      (pkgs.writeTextFile {
+        name = "hyperv-disable-vdisk-scheduler-udev-rules";
+        destination = "/etc/udev/rules.d/99-hyperv-disable-vdisk-scheduler.rules";
+        text = ''
+          SUBSYSTEM=="block", ACTION=="add|change", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]*", ATTRS{vendor}=="Msft*", ATTRS{model}=="Virtual Disk*", ATTR{queue/scheduler}="none"
+        '';
+      })
+    ];
 
     systemd = {
       packages = [ config.boot.kernelPackages.hyperv-daemons.lib ];
